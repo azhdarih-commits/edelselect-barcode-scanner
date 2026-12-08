@@ -1,0 +1,88 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EDELSELECT Barcode Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f7f3ed;
+      text-align: center;
+      padding: 20px;
+    }
+    h2 { color: #80643b; }
+    #reader {
+      max-width: 450px;
+      margin: 20px auto;
+    }
+    button, input {
+      padding: 13px;
+      margin: 8px;
+      font-size: 16px;
+      border-radius: 8px;
+    }
+    button {
+      background: #80643b;
+      color: white;
+      border: 0;
+    }
+    #result {
+      white-space: pre-line;
+      font-weight: bold;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h2>EDELSELECT</h2>
+  <p>Barcode Inventory Scanner</p>
+
+  <div id="reader"></div>
+
+  <p>Or enter barcode manually:</p>
+  <input id="manual" placeholder="Enter barcode">
+  <button onclick="manualScan()">Scan</button>
+
+  <div id="result">Loading scanner...</div>
+
+  <script>
+    let scanner;
+
+    function showResult(message) {
+      document.getElementById("result").innerText = message;
+    }
+
+    function onScanSuccess(barcode) {
+      scanner.pause(true);
+      showResult("Barcode detected:\n" + barcode);
+    }
+
+    function manualScan() {
+      const code = document.getElementById("manual").value.trim();
+      if (code) showResult("Barcode entered:\n" + code);
+    }
+
+    window.onload = function() {
+      if (typeof Html5Qrcode === "undefined") {
+        showResult("Scanner library could not load.");
+        return;
+      }
+
+      scanner = new Html5Qrcode("reader");
+
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 280, height: 130 } },
+        onScanSuccess
+      ).then(() => {
+        showResult("Camera ready. Point at a barcode.");
+      }).catch(error => {
+        showResult("Camera error: " + error);
+      });
+    };
+  </script>
+</body>
+</html>
