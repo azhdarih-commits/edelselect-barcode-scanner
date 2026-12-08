@@ -4,35 +4,32 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EDELSELECT Barcode Scanner</title>
+  <title>EDELSELECT Inventory Scanner</title>
   <script src="https://unpkg.com/html5-qrcode"></script>
   <style>
     body {
       font-family: Arial, sans-serif;
-      background: #f7f3ed;
+      max-width: 500px;
+      margin: 25px auto;
+      padding: 15px;
       text-align: center;
-      padding: 20px;
+      background: #f8f5ef;
     }
-    h2 { color: #80643b; }
+    h2 { color: #806b43; }
     #reader {
-      max-width: 450px;
+      width: 100%;
       margin: 20px auto;
     }
-    button, input {
-      padding: 13px;
-      margin: 8px;
-      font-size: 16px;
+    #status {
+      padding: 14px;
+      background: white;
       border-radius: 8px;
+      overflow-wrap: anywhere;
     }
-    button {
-      background: #80643b;
-      color: white;
-      border: 0;
-    }
-    #result {
-      white-space: pre-line;
+    #barcode {
+      font-size: 23px;
       font-weight: bold;
-      margin-top: 20px;
+      margin: 15px;
     }
   </style>
 </head>
@@ -41,48 +38,82 @@
   <p>Barcode Inventory Scanner</p>
 
   <div id="reader"></div>
+  <div id="barcode">Waiting for barcode...</div>
+  <div id="status">Starting camera...</div>
 
-  <p>Or enter barcode manually:</p>
-  <input id="manual" placeholder="Enter barcode">
-  <button onclick="manualScan()">Scan</button>
+  <form id="inventoryForm"
+        action="https://docs.google.com/forms/d/e/1FAIpQLSfshucaZ9Y_Jps53EaKta3LKZQguMe507qVxgPlxCfUK25BDg/formResponse"
+        method="POST"
+        target="hiddenFrame">
+    <input type="hidden" name="entry.2036922335" id="barcodeField">
+  </form>
 
-  <div id="result">Loading scanner...</div>
+  <iframe name="hiddenFrame" style="display:none"></iframe>
 
   <script>
-    let scanner;
+    const scanner = new Html5Qrcode("reader");
+    const statusBox = document.getElementById("status");
+    const barcodeBox = document.getElementById("barcode");
+    const form = document.getElementById("inventoryForm");
+    const barcodeField = document.getElementById("barcodeField");
 
-    function showResult(message) {
-      document.getElementById("result").innerText = message;
-    }
+    let processing = false;
 
-    function onScanSuccess(barcode) {
-      scanner.pause(true);
-      showResult("Barcode detected:\n" + barcode);
-    }
-
-    function manualScan() {
-      const code = document.getElementById("manual").value.trim();
-      if (code) showResult("Barcode entered:\n" + code);
-    }
-
-    window.onload = function() {
-      if (typeof Html5Qrcode === "undefined") {
-        showResult("Scanner library could not load.");
-        return;
-      }
-
-      scanner = new Html5Qrcode("reader");
-
-      scanner.start(
-        { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 280, height: 130 } },
-        onScanSuccess
-      ).then(() => {
-        showResult("Camera ready. Point at a barcode.");
-      }).catch(error => {
-        showResult("Camera error: " + error);
-      });
+    const config = {
+      fps: 10,
+      qrbox: { width: 300, height: 140 },
+      formatsToSupport: [
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.UPC_A,
+        Html5QrcodeSupportedFormats.UPC_E,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.CODE_93,
+        Html5QrcodeSupportedFormats.ITF,
+        Html5QrcodeSupportedFormats.QR_CODE
+      ]
     };
+
+    async function startScanner() {
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          config,
+          async (decodedText) => {
+            if (processing) return;
+            processing = true;
+
+            barcodeBox.textContent = decodedText;
+            statusBox.textContent = "Sending barcode to Google Sheets...";
+
+            try {
+              await scanner.stop();
+              barcodeField.value = decodedText;
+              form.submit();
+
+              statusBox.textContent =
+                "Barcode submitted. Check your inventory sheet.";
+
+              setTimeout(() => {
+                processing = false;
+                statusBox.textContent = "Ready for next scan";
+                startScanner();
+              }, 2500);
+
+            } catch (error) {
+              statusBox.textContent = "Error: " + error.message;
+              processing = false;
+            }
+          }
+        );
+        statusBox.textContent = "Camera ready - Scan a product";
+      } catch (error) {
+        statusBox.textContent = "Camera error: " + error;
+      }
+    }
+
+    startScanner();
   </script>
 </body>
 </html>
