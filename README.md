@@ -1,0 +1,1 @@
+# edelselect-barcode-scanner
